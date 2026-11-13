@@ -223,3 +223,61 @@ export const reportIssueSchema = yup.object({
     .min(1, 'Please upload at least one Attachment')
     .required('Attachment images are required'),
 })
+
+
+export const placeYourBidSchema = yup.object({
+  quote_price: yup
+    .number()
+    .transform((value, originalValue) =>
+      originalValue === "" ? undefined : value
+    )
+    .typeError("Please enter a valid quote price")
+    .required("Quote price is required")
+    .positive("Quote price must be greater than 0"),
+
+  timeline_estimate: yup
+    .string()
+    .trim()
+    .required("Timeline estimate is required")
+    .max(100, "Timeline cannot exceed 100 characters"),
+
+  notes: yup
+    .string()
+    .max(1000, "Notes cannot exceed 1000 characters")
+    .nullable(),
+
+  proposal_documents: yup
+    .array()
+    .of(yup.mixed())
+    .default([]),
+});
+
+
+//reject bid schema 
+export const rejectBidSchema = yup.object({
+  reason: yup
+    .string()
+    .required('Please select a reason'),
+  custom_reason: yup
+    .string()
+    .when('reason', {
+      is: 'Other',
+      then: (s) => s.trim().min(1, 'Please describe the reason').required('Please describe the reason'),
+      otherwise: (s) => s.optional(),
+    }),
+});
+
+
+export const acceptBidSchema = yup.object({
+  final_quote_price: yup
+    .number()
+    .typeError('Enter a valid price')
+    .min(0, 'Price must be ≥ 0')
+    .optional()
+    .nullable(),
+  final_timeline_estimate: yup
+    .string()
+    .trim()
+    .max(255, 'Timeline too long')
+    .optional(),
+});

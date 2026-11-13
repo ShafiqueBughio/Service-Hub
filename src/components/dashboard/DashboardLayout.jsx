@@ -9,6 +9,7 @@ import Notification from '../ui/Notification';
 import useNotificationStore from '@/lib/store/notificationStore';
 import useTokenStore from '@/lib/store/tokenStore';
 import { connectSocket, disconnectSocket } from '@/lib/socket/socketService';
+import useAuthStore from '@/lib/store/store';
 
 const DashboardLayout = ({ children }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -16,6 +17,7 @@ const DashboardLayout = ({ children }) => {
   const [toggle, setToggle]           = useState(false);
 
   const setProfile      = useProfileStore((state) => state.setProfile);
+  const {setIsRoleLoading} = useAuthStore();
   const { setUnreadCount, addNotification } = useNotificationStore();
   const accessToken     = useTokenStore((state) => state.accessToken);
 
@@ -27,6 +29,8 @@ const DashboardLayout = ({ children }) => {
         if (res?.status?.success) setProfile(res.data);
       } catch (err) {
         console.error('Failed to fetch profile:', err);
+      }finally{
+        setIsRoleLoading(false);
       }
     };
     fetchProfile();

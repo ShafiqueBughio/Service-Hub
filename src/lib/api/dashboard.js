@@ -1,5 +1,5 @@
 import api from "@/lib/api/client";
-import { buildJobFormData } from "./buildFormData";
+import { buildJobFormData, buildPlaceBidFormData } from "./buildFormData";
 
 
 export const createJob = async (payload) => {
@@ -32,6 +32,47 @@ export const editJobById = async (id, payload) => {
   const response = await api.patch(`/job/${id}`, formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
+  return response.data;
+};
+
+export const getLatestJobs_Contractor = async (params = {}) => {
+  const response = await api.get('/job/list', { params });
+  return response.data;
+};
+
+//place bid
+export const placeBid = async (id, payload) => {
+  const formData = buildPlaceBidFormData(payload);
+  const response = await api.post(`/job/${id}/bid`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return response.data;
+};
+
+//reject bid 
+export const rejectBid = async(jobId,bidId,payload)=>{
+  const response = await api.post(`/job/${jobId}/bid/${bidId}/reject`,payload);
+  return response.data;
+}
+
+//Accept bid 
+export const AcceptBid = async(jobId,bidId,payload)=>{
+  const response = await api.post(`/job/${jobId}/bid/${bidId}/accept`,payload);
+  return response.data;
+}
+
+//get all bids for a job 
+export const getAllBids = async (jobId)=>{
+  const response = await api.get(`/job/${jobId}/bids`)
+  return response.data;
+}
+
+//get Bids
+export const getMybids = async ({ tab, type } = {}) => {
+  const params = {};
+  if (tab) params.tab = tab;
+  if(type) params.type = type;
+  const response = await api.get("/job/my-bids", { params });
   return response.data;
 };
 

@@ -15,21 +15,53 @@ const JobTypeBadge = ({ type }) => {
 };
 
 // ─── Bid avatars ──────────────────────────────────────────────────────────────
-const BidAvatars = ({ count }) => {
+
+const BidAvatars = ({ count, details = [] }) => {
   if (!count || count === 0) return null;
+
+  const colors = [
+    "bg-blue-100 text-blue-700",
+    "bg-purple-100 text-purple-700",
+    "bg-green-100 text-green-700",
+    "bg-orange-100 text-orange-700",
+    "bg-pink-100 text-pink-700",
+    "bg-indigo-100 text-indigo-700",
+  ];
+
   const visible = Math.min(count, 2);
-  const extra   = count - visible;
+  const extra = count - visible;
 
   return (
     <div className="flex items-center -space-x-2">
-      {Array.from({ length: visible }).map((_, i) => (
-        <div key={i}
-          className="w-8 h-8 rounded-full bg-gray-300 border-2 border-white flex items-center justify-center shrink-0 overflow-hidden">
-          <span className="text-xs text-gray-500 font-medium">
-            {String.fromCharCode(65 + i)}
-          </span>
-        </div>
-      ))}
+      {details.slice(0, visible).map((item, i) => {
+        const firstName = item?.first_name
+          ?.trim();
+
+        const profilePicture =
+          item?.profile_picture;
+
+        return (
+          <div
+            key={item.id || i}
+            className={`w-8 h-8 rounded-full border-2 border-white flex items-center justify-center shrink-0 overflow-hidden ${
+              colors[i % colors.length]
+            }`}
+          >
+            {profilePicture ? (
+              <img
+                src={profilePicture}
+                alt={firstName || "Contractor"}
+                className="w-full h-full object-cover unoptimized"
+              />
+            ) : (
+              <span className="text-xs font-semibold">
+                {firstName?.charAt(0).toUpperCase() || "?"}
+              </span>
+            )}
+          </div>
+        );
+      })}
+
       {extra > 0 && (
         <div className="w-8 h-8 rounded-full bg-primary border-2 border-white flex items-center justify-center text-white text-xs font-bold shrink-0">
           +{extra}
@@ -38,6 +70,7 @@ const BidAvatars = ({ count }) => {
     </div>
   );
 };
+
 
 // ─── Expire label ─────────────────────────────────────────────────────────────
 const expireLabel = (expireDays, createdAt) => {
@@ -60,8 +93,11 @@ const formatDate = (dateStr) => {
 // ─── Main ProjectCard ─────────────────────────────────────────────────────────
 const ProjectCard = ({ job, onClick }) => {
   const expire   = expireLabel(job?.expire_days, job?.created_at);
-  const bidCount = job?._count?.bids ?? 0;
+  // const bidCount = job?._count?.bids ?? 0;
+  const bidCount = job?.bids?.filter((bid)=>bid.status === "PENDING").length;
   const isExpired = expire === 'Expired';
+
+  const jobBidderDetails = job?.bids?.map((jb)=>jb.contractor?.user_details);
 
   return (
     <button
@@ -97,7 +133,7 @@ const ProjectCard = ({ job, onClick }) => {
       </div>
 
       {/* Avatars */}
-      {bidCount > 0 && <BidAvatars count={bidCount} />}
+      {bidCount > 0 && <BidAvatars count={bidCount} details = {jobBidderDetails} />}
 
       {/* Location */}
       {job?.location?.loc && (

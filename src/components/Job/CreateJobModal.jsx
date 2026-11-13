@@ -3,7 +3,7 @@ import React, { useState,useEffect, lazy, Suspense } from 'react';
 import { useForm, useController, Controller } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { createJobSchema } from '@/lib/validation';
-import { MdClose, MdLocationOn, MdOutlineMyLocation } from 'react-icons/md';
+import { MdClose } from 'react-icons/md';
 import Input from '@/components/ui/Input';
 import TextArea from '@/components/ui/TextArea';
 import Button from '@/components/ui/Button';

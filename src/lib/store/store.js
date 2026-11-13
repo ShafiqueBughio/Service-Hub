@@ -6,8 +6,12 @@ const useAuthStore = create(
     (set) => ({
       // ── Role ──────────────────────────────────────────────────────────────
       role: null, // "USER" | "CONTRACTOR"
+      isRoleLoading: true,
       setRole:   (role) => set({ role }),
       clearRole: () => set({ role: null }),
+
+        setIsRoleLoading: (value) =>
+        set({ isRoleLoading: value }),
 
       // ── Notifications list (current page/range) ───────────────────────────
       notifications: [],

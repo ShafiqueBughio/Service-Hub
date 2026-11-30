@@ -1,6 +1,7 @@
 "use client"
 import React from 'react';
 import { MdLocationOn } from 'react-icons/md';
+import PersonInfoCard from './PersonInfoCard';
 
 // ─── Job type badge ───────────────────────────────────────────────────────────
 const JobTypeBadge = ({ type }) => {
@@ -91,13 +92,16 @@ const formatDate = (dateStr) => {
 };
 
 // ─── Main ProjectCard ─────────────────────────────────────────────────────────
-const ProjectCard = ({ job, onClick }) => {
+const ProjectCard = ({ job, onClick,status='pending' }) => {
   const expire   = expireLabel(job?.expire_days, job?.created_at);
   // const bidCount = job?._count?.bids ?? 0;
   const bidCount = job?.bids?.filter((bid)=>bid.status === "PENDING").length;
   const isExpired = expire === 'Expired';
 
   const jobBidderDetails = job?.bids?.map((jb)=>jb.contractor?.user_details);
+
+  const acceptedContractor = job?.accepted_bid?.contractor?.user_details;
+
 
   return (
     <button
@@ -119,7 +123,10 @@ const ProjectCard = ({ job, onClick }) => {
       </p>
 
       {/* Expire + Created */}
-      <div className="flex items-center gap-6 text-sm">
+      {/* for user if status is pending show it else not  */}
+      {
+        status === 'pending' && (
+            <div className="flex items-center gap-6 text-sm">
         <span>
           Expire in:{' '}
           <span className={`font-semibold ${isExpired ? 'text-gray-400' : 'text-red-500'}`}>
@@ -131,6 +138,20 @@ const ProjectCard = ({ job, onClick }) => {
           <span className="font-semibold text-primary">{formatDate(job?.created_at)}</span>
         </span>
       </div>
+        )
+      }
+
+      {
+        (status === 'active' || status === 'completed') && (
+          <PersonInfoCard
+          contractor={acceptedContractor}
+          showChat={false}
+          showStatus={false}
+          verification={acceptedContractor?.identity_verification?.verification_status}
+          mode='card'
+          />
+        )
+      }
 
       {/* Avatars */}
       {bidCount > 0 && <BidAvatars count={bidCount} details = {jobBidderDetails} />}

@@ -2,7 +2,7 @@
 import React, { useState,useEffect, lazy, Suspense } from 'react';
 import { useForm, useController, Controller } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { createJobSchema } from '@/lib/validation';
+import { createJobSchema, requestServiceSchema } from '@/lib/validation';
 import { MdClose } from 'react-icons/md';
 import Input from '@/components/ui/Input';
 import TextArea from '@/components/ui/TextArea';
@@ -141,6 +141,8 @@ const CreateJobModal = ({ onClose,data= null, onSubmit, mode = "create"}) => {
   const [jobType,    setJobType]    = useState(data?.job_type ||'REGULAR');
   const [expireDays, setExpireDays] = useState(data?.expire_days ?? null);
 
+  const isRequestMode = mode === "request";
+
   const {
     register,
     handleSubmit,
@@ -149,19 +151,24 @@ const CreateJobModal = ({ onClose,data= null, onSubmit, mode = "create"}) => {
     reset,
     formState: { errors, isSubmitting },
   } = useForm({
-    resolver: yupResolver(createJobSchema),
+    resolver: yupResolver(isRequestMode?requestServiceSchema :createJobSchema),
     defaultValues: {
-      title : data?.title || "",
-      description : data?.description || "",
-      expire_days : data?.expire_days ?? null,
-      job_type: data?.job_type ||  'REGULAR',
-      timeline : data?.timeline || "",
-      min_budget : data?.min_budget || null,
-      max_budget : data?.max_budget || null,
-      provider_preferences: data?.provider_preferences || [],
-      attachments:   data?.attachments ||  [],
-      location:   data?.location ||   null,
-    },
+    title: data?.title || "",
+    description: data?.description || "",
+    timeline: data?.timeline || "",
+    min_budget: data?.min_budget ?? null,
+    max_budget: data?.max_budget ?? null,
+    attachments: data?.attachments || [],
+    location: data?.location || null,
+    expire_days: data?.expire_days ?? null,
+
+    ...(isRequestMode
+      ? {}
+      : {
+          job_type: data?.job_type || "REGULAR",
+          provider_preferences: data?.provider_preferences || [],
+        }),
+  },
   });
 
 
@@ -198,12 +205,12 @@ const CreateJobModal = ({ onClose,data= null, onSubmit, mode = "create"}) => {
 
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+    <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/40 px-4">
       <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden">
 
         {/* ── Header ── */}
         <div className="flex items-center justify-center px-5 pt-5 pb-4 border-b border-gray-100 shrink-0 relative">
-          <h2 className="text-lg font-bold text-gray-900">{mode === "create"? "Create Job":"Edit Job"}</h2>
+          <h2 className="text-lg font-bold text-gray-900">{mode === "create"? "Create Job":isRequestMode ? "Request Service" :"Edit Job"}</h2>
           <button type="button" onClick={onClose}
             className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors cursor-pointer"
             aria-label="Close">
@@ -216,10 +223,15 @@ const CreateJobModal = ({ onClose,data= null, onSubmit, mode = "create"}) => {
           <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-5">
 
             {/* Job Type */}
-            <div>
+            {
+              !isRequestMode && (
+              <div>
               <JobTypeSelector value={jobType} onChange={handleJobTypeChange} />
               {errors.job_type && <p className="text-red-500 text-xs mt-1">{errors.job_type.message}</p>}
             </div>
+              )
+            }
+
 
             {/* Title */}
             <Input name="title" label="Project Title" placeholder="Project Title"
@@ -230,8 +242,8 @@ const CreateJobModal = ({ onClose,data= null, onSubmit, mode = "create"}) => {
               register={register} errors={errors} rows={4} />
 
             {/* Expire Days */}
-            <ExpireDaysSelector value={expireDays} onChange={handleExpireChange}
-              error={errors.expire_days?.message} />
+             <ExpireDaysSelector value={expireDays} onChange={handleExpireChange}
+                  error={errors.expire_days?.message} />
 
             {/* Budget */}
             <div className="flex flex-col gap-2">
@@ -256,7 +268,9 @@ const CreateJobModal = ({ onClose,data= null, onSubmit, mode = "create"}) => {
               />
 
             {/* Provider Preferences */}
-            <Controller name="provider_preferences" control={control}
+            {
+              !isRequestMode && (
+                <Controller name="provider_preferences" control={control}
               render={({ field }) => (
                 <ServicesTagInput
                   label="Select Provider Preferences"
@@ -265,12 +279,13 @@ const CreateJobModal = ({ onClose,data= null, onSubmit, mode = "create"}) => {
                   error={errors.provider_preferences?.message}
                 />
               )} />
-
+              )
+            }
           </div>
 
           {/* ── Sticky footer ── */}
           <div className="px-5 pb-5 pt-3 border-t border-gray-100 shrink-0">
-            <Button text={mode === "create"?"Post Job":"Save Changes"} isSubmitting={isSubmitting} />
+            <Button text={mode === "create"?"Post Job":isRequestMode ? "Submit Now":"Save Changes"} isSubmitting={isSubmitting} />
           </div>
         </form>
 

@@ -10,6 +10,7 @@ import Spinner from "@/components/general/Spinner";
 
 import { HiWrenchScrewdriver } from "react-icons/hi2";
 import { FaHelmetSafety } from "react-icons/fa6";
+import useAuthStore from "@/lib/store/store";
 
 // =====================================
 // STATS CARD
@@ -51,6 +52,7 @@ const UserHomePage = ({ jobs = [], loading = false }) => {
   const router = useRouter();
 
   const [search, setSearch] = useState("");
+  const {role} = useAuthStore();
 
   // =====================================
   // ACTIVE JOBS
@@ -143,6 +145,31 @@ const UserHomePage = ({ jobs = [], loading = false }) => {
     },
   ];
 
+
+const getJobStatus = (job) => {
+  if (job.is_cancelled) {
+    return "CANCELLED";
+  }
+
+  if (job.is_completed) {
+    return "COMPLETED";
+  }
+
+  if (
+    job.status === "CLOSED" &&
+    job.accepted_bid_id
+  ) {
+    return "ACTIVE";
+  }
+
+  if (job.status === "OPEN") {
+    return "PENDING";
+  }
+
+  return "UNKNOWN";
+};
+
+
   return (
     <div className="h-full flex flex-col gap-5">
 
@@ -195,7 +222,7 @@ const UserHomePage = ({ jobs = [], loading = false }) => {
                   job={job}
                   onClick={() =>
                     router.push(
-                      `/dashboard/projects/${job.id}`
+                      `/dashboard/projects/${job?.id}?tab=${role.toLowerCase()}-${getJobStatus(job).toLowerCase()}`
                     )
                   }
                 />

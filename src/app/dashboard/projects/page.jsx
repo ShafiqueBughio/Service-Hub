@@ -8,6 +8,7 @@ import ProjectEmptyState from '@/components/projects/ProjectEmptyState';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import { useSearchParams } from 'next/navigation';
+import useAuthStore from '@/lib/store/store';
 
 const TABS = [
   { key: 'pending',   label: 'Pending'           },
@@ -19,6 +20,7 @@ const TABS = [
 const Page = () => {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab");
+  const {role} = useAuthStore();
   const [activeTab, setActiveTab]   = useState(tab||'pending');
   const [search,    setSearch]      = useState('');
   const [jobs,      setJobs]        = useState([]);
@@ -123,6 +125,13 @@ const Page = () => {
     setSearch('');
   };
 
+  const getPageContext = (status, role,job_id) => {
+  return `/dashboard/projects/${job_id}?tab=${role.toLowerCase()}-${status.toLowerCase()}`;
+};
+
+
+// Output: "user-active"
+
   return (
     <div className="h-full flex flex-col gap-5">
 
@@ -156,8 +165,11 @@ const Page = () => {
             {filtered?.map((job) => (
               <ProjectCard
                 key={job.id}
+                status={activeTab}
                 job={job}
-                onClick={() => router.push(`/dashboard/projects/${job.id}`)}
+                onClick={() => {
+                  router.push(getPageContext(activeTab,role,job.id,))
+                }}
               />
             ))}
           </div>

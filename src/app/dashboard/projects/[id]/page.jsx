@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useEffect, useState, lazy, Suspense } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter,useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 
 import { FaEdit } from "react-icons/fa";
@@ -10,10 +10,13 @@ import { RiDeleteBinLine } from "react-icons/ri";
 
 import {
   AcceptBid,
+  createJob,
   deleteJobById,
   editJobById,
   getAllBids,
   getJobById,
+  giveReview,
+  markBidAsCompleted,
   placeBid,
   rejectBid,
 } from "@/lib/api/dashboard";
@@ -34,6 +37,8 @@ import PlaceYourBidModal from "@/components/dashboard/bids/PlaceYourBidModa";
 import BidActionModal from "@/components/dashboard/bids/BidActionModal";
 import RejectReasonModal from "@/components/dashboard/bids/RejectReasonModal";
 import AcceptBidModal from "@/components/dashboard/bids/AcceptBidModal";
+import PersonInfoCard from "@/components/projects/PersonInfoCard";
+import ReviewModal from "@/components/rating/reviewModal";
 
 const ServiceAreasDisplayMap = lazy(() =>
   import("@/components/ui/ServiceAreasDisplayMap")
@@ -110,6 +115,8 @@ const JobTypeBadge = ({ type }) => {
 // ─── Job Detail Page ──────────────────────────────────────
 
 const Page = () => {
+  const searchParams = useSearchParams();
+  const tab = searchParams.get("tab");
   const { id } = useParams();
   const router = useRouter();
 
@@ -135,11 +142,11 @@ const Page = () => {
   const [rejectBidModal, setRejectBidModal] = useState(null);
   const [acceptBidModal, setAcceptBidModal] = useState(null);
 
+  const [requestServiceModal,setRequestServiceModal] = useState(false);
+  const [reviewModal,setReviewModal] = useState(false);
+
+
   const isPendingBid = job?.my_bid?.status === "PENDING";
-
-  const totalPendingBids = bids.filter((bid)=>bid.status==="PENDING");
-
-  console.log(totalPendingBids,"Pending Bids")
 
   // ─── Fetch Job Details ─────────────────────────────────
 
@@ -428,6 +435,97 @@ const Page = () => {
     }
   };
 
+  const handleMarkAsCompleted = async(job_id)=>{
+    try {
+      const res = await markBidAsCompleted(job_id);
+      if(res?.status?.success){
+        router.push(`/dashboard/projects/${job_id}?tab=user-completed`)
+      }else{
+         toast.error(res?.message || "Failed to Mark as completed!");
+      }
+    } catch (error) {
+      const msg = error?.response?.data?.message;
+
+      toast.error(
+        Array.isArray(msg)
+          ? msg.join(", ")
+          : msg || "Something went wrong"
+      );
+    }  
+  }
+
+  //Handle request service modal 
+   const handleRequestService = async (data) => {
+    try {
+      const payload = {
+        title: data.title,
+        description: data.description,
+        expire_days: data.expire_days,
+        min_budget: Number(data.min_budget),
+        max_budget: Number(data.max_budget),
+
+        ...(data.timeline && {
+          timeline: data.timeline,
+        }),
+
+        ...(data.location && {
+          location: data.location,
+        }),
+
+        attachments: data.attachments ?? [],
+        ...(job?.is_completed && {
+    invited_contractor_id: job?.accepted_bid?.contractor_id,
+  }),
+      };
+
+      const res = await createJob(payload);
+
+      if (res?.status?.success) {
+        toast.success(res?.message);
+        setRequestServiceModal(false);
+        router.push(`/dashboard/projects?tab=completed`)
+      } else {
+        toast.error(res?.message || "Failed to create requeest service");
+      }
+    } catch (error) {
+      const msg = error?.response?.data?.message;
+
+      toast.error(
+        Array.isArray(msg)
+          ? msg.join(", ")
+          : msg || "Something went wrong"
+      );
+    }
+  };
+
+   //Handle give reviews
+   const handleGiveReviews = async (data) => {
+    try {
+      const payload = {
+        rating: data.rating,
+        review_text: data.review_text,
+      };
+
+      const res = await giveReview(payload,job?.id);
+
+      if (res?.status?.success) {
+        toast.success(res?.message);
+        setReviewModal(false);
+        router.push(`/dashboard/projects?tab=completed`)
+      } else {
+        toast.error(res?.message || "Failed to create requeest service");
+      }
+    } catch (error) {
+      const msg = error?.response?.data?.message;
+
+      toast.error(
+        Array.isArray(msg)
+          ? msg.join(", ")
+          : msg || "Something went wrong"
+      );
+    }
+  };
+
   // ─── Main UI ──────────────────────────────────────────
 
   return (
@@ -441,15 +539,48 @@ const Page = () => {
       {/* Scrollable Content */}
       <div className="flex-1 overflow-y-auto flex flex-col gap-6 pb-6">
 
+        {
+            !isContractor && (tab === 'user-active' || tab === 'user-completed') && (
+              <div className="w-full flex-col gap-2">
+                <p className="text-base font-semibold">Contractor</p>
+              <div className="w-full bg-white rounded-md p-4">
+                <PersonInfoCard
+                showStatus={false}
+                verification={job?.accepted_bid?.contractor?.identity_verification?.verification_status}
+                contractor={job?.accepted_bid?.contractor?.user_details}
+                showChat={true}
+                onChat={()=>router.push(`/dashboard/chat`)}
+                handleProfileClick={()=>router.push(`/dashboard/profile/${job?.accepted_bid?.contractor?.id}`)}
+                />
+              </div>
+              </div>
+            )
+          }
+
+           {
+            isContractor && (
+              <div className="w-full flex-col gap-2">
+                <p className="text-base font-semibold">Posted By</p>
+              <div className="w-full bg-white rounded-md p-4">
+                <PersonInfoCard
+                showStatus={true}
+                // verification={job?.accepted_bid?.contractor?.identity_verification?.verification_status}
+                contractor={job?.user?.user_details}
+                // onChat={()=>router.push(`/dashboard/chat`)}
+                />
+              </div>
+              </div>
+            )
+          }
+
         {/* Status Badges & Actions */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
           {/* Status Badges */}
           <div className="flex items-center gap-2 flex-wrap order-2 md:order-1">
             {!isContractor && (
               <>
                 <StatusBadge label={status} />
-                <StatusBadge label={`#${id.slice(0, 8).toUpperCase()}`} />
+                <StatusBadge label={`#ProjectId ${id.slice(0, 8).toUpperCase()}`} />
               </>
             )}
 
@@ -457,7 +588,7 @@ const Page = () => {
           </div>
 
           {/* Action Buttons */}
-          {!isContractor && (
+          {!isContractor && tab === "user-pending"  && (
             <div className="w-full flex justify-end items-center gap-4 pr-4 order-1 md:order-2">
               <button
                 onClick={() => setEditJobModal(true)}
@@ -490,7 +621,7 @@ const Page = () => {
         <div className="flex gap-3">
           <JobStatCard value={createdDate} label="Jobs Created" />
           <JobStatCard
-            value={String(totalPendingBids.length).padStart(2, "0")}
+            value={String(bidCount).padStart(2, "0")}
             label="Bids Requests"
           />
           <JobStatCard value={expire} label="Expired in" />
@@ -505,11 +636,26 @@ const Page = () => {
             </p>
           </Section>
         )}
+        {/* Project decided cost  */}
+        {((tab === 'user-active' || tab === 'user-completed') && job.accepted_bid?.quote_price != null) && (
+          <Section title="Project Decided Cost">
+            <p className="text-sm text-gray-600">
+              {(job.accepted_bid.quote_price ?? 0).toLocaleString()}
+            </p>
+          </Section>
+        )}
 
         {/* Timeline */}
         {job.timeline && (
           <Section title="Timeline">
             <p className="text-sm text-gray-600">{job.timeline}</p>
+          </Section>
+        )}
+
+        {/* Decided Timeline  */}
+        {tab === 'user-active' && job.accepted_bid.timeline_estimate  && (
+          <Section title="Decided Timeline">
+            <p className="text-sm text-gray-600">{job.accepted_bid.timeline_estimate}</p>
           </Section>
         )}
 
@@ -596,7 +742,7 @@ const Page = () => {
         )}
 
         {/* Bidding Requests */}
-        {!isContractor && (
+        {!isContractor && tab === "user-pending"&& (
           <Section title="Bidding Requests">
             {bids?.filter((bid) => bid.status === "PENDING").length > 0 ? (
               <div className="flex flex-col gap-3">
@@ -641,6 +787,32 @@ const Page = () => {
           className={"hover:bg-shadow"}
           handleSubmit={() => setPlaceBidModal(true)}
         />
+      )}
+
+      {!isContractor && tab === "user-active" && (
+        <Button
+          text={"Mark as Completed"}
+          handleSubmit={() => handleMarkAsCompleted(job?.id)}
+          disabled={job?.is_completed}
+        />
+      )}
+
+      {!isContractor && tab === "user-completed" && (
+        <div className="w-full flex gap-2">
+          <Button
+          text={"Request Service"}
+          className={`!bg-none !bg-gray-500`}
+          handleSubmit={() => setRequestServiceModal(true)}
+        />
+        {
+          !job?.review && (
+            <Button
+          text={"Give Review"}
+          handleSubmit={() => setReviewModal(true)}
+        />
+          )
+        }
+        </div>
       )}
 
       {/* ─── Modals ─────────────────────────────────────── */}
@@ -714,6 +886,27 @@ const Page = () => {
           onClose={()=>{setAcceptBidModal(null)}}
           bid={acceptBidModal}
           onConfirm={handleAcceptBid}
+          />
+        )
+      }
+
+      {/* Request Service Modal  */}
+      {
+        !isContractor && requestServiceModal && (
+          <CreateJobModal
+          mode="request"
+          onClose={()=>setRequestServiceModal(false)}
+          onSubmit={handleRequestService}
+          />
+        )
+      }
+
+      {
+        !isContractor && reviewModal && (
+          <ReviewModal 
+          onClose={()=>setReviewModal(false)}
+          onSubmit={handleGiveReviews}
+          contractor={job?.accepted_bid?.contractor}
           />
         )
       }

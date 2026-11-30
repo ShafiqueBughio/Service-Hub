@@ -96,6 +96,11 @@ export const getUserProfile = async()=>{
   return response.data;
 }
 
+export const getUserById = async (userId) => {
+  const response = await api.get(`/user/profile/${userId}`);
+  return response.data;
+};
+
 export const UpdateProfile = async (payload) => {
   const formData = buildProfileFormData(payload);
   const response = await api.patch("/user/profile", formData, {

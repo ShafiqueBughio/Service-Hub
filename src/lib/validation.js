@@ -213,6 +213,24 @@ export const createJobSchema = yup.object({
   attachments : yup.array().optional()
 });
 
+export const requestServiceSchema = yup.object({
+  title:                yup.string().trim().min(5).max(100).required('Project title is required'),
+  description:          yup.string().trim().min(10).required('Description is required'),
+  min_budget:           yup.number().typeError('Enter a valid number').min(0, 'Must be ≥ 0').required('Min budget is required'),
+  max_budget:           yup.number().typeError('Enter a valid number').min(0, 'Must be ≥ 0').required('Max budget is required'),
+  timeline:             yup.string().trim().max(500).optional(),
+  expire_days:          yup.number().oneOf([1, 3, 5, 7], 'Select a valid expiry').required('Expiry is required'),
+  location: yup
+    .object({
+      loc: yup.string().required('Location is required'),
+      latitude: yup.string().required(),
+      longitude: yup.string().required(),
+    })
+    .nullable()
+    .optional(),
+  attachments : yup.array().optional()
+});
+
 export const reportIssueSchema = yup.object({
   Subject : yup.string().required("Subject is required").max(100,"Subject must be maximum of 100 characters"),
 
@@ -279,5 +297,19 @@ export const acceptBidSchema = yup.object({
     .string()
     .trim()
     .max(255, 'Timeline too long')
+    .optional(),
+});
+
+export const giveReviewSchema = yup.object({
+  rating: yup
+    .number()
+    .typeError('Please select a rating')
+    .min(1, 'Please select at least 1 star')
+    .max(5, 'Maximum 5 stars')
+    .required('Rating is required'),
+  review_text: yup
+    .string()
+    .trim()
+    .max(2000, 'Review too long')
     .optional(),
 });

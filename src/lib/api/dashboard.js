@@ -61,6 +61,11 @@ export const AcceptBid = async(jobId,bidId,payload)=>{
   return response.data;
 }
 
+export const markBidAsCompleted = async(jobId)=>{
+  const response = await api.patch(`/job/${jobId}/mark-completed`)
+  return response.data;
+}
+
 //get all bids for a job 
 export const getAllBids = async (jobId)=>{
   const response = await api.get(`/job/${jobId}/bids`)
@@ -75,5 +80,12 @@ export const getMybids = async ({ tab, type } = {}) => {
   const response = await api.get("/job/my-bids", { params });
   return response.data;
 };
+
+
+//give reviews
+export const giveReview = async(payload,jobId)=>{
+  const response = await api.post(`/job/${jobId}/review`,payload);
+  return response.data;
+}
 
 export { default as api } from "@/lib/api/client";

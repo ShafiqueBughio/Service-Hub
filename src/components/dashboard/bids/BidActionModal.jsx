@@ -1,7 +1,7 @@
 "use client"
 import MyBidDetails from '@/components/projects/MyBidDeatils';
 import Button from '@/components/ui/Button';
-import { bind } from 'leaflet';
+import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react'
 import { MdClose } from 'react-icons/md';
 
@@ -13,6 +13,8 @@ const BidActionModal = ({bid,onAccept,onReject,onClose}) => {
         {id:2,txt:"Accept Bid",onAction: () => onAccept?.(bid),}
     ]
 
+    const router = useRouter();
+    
     console.log(bid,"Bid Details");
 
   return (
@@ -36,6 +38,7 @@ const BidActionModal = ({bid,onAccept,onReject,onClose}) => {
         contractor={bid?.contractor?.user_details}
         verification = {bid?.contractor?.identity_verification?.verification_status}
         mode={"action"}
+        handleProfileClick={()=>router.push(`/dashboard/profile/${bid?.contractor_id}`)}
         />
         <div className='flex gap-4 pt-4'>
        {

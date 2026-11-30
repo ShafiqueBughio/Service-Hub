@@ -1,6 +1,4 @@
 import React from "react";
-import { MdDownload } from "react-icons/md";
-import { FaFilePdf, FaFileAlt } from "react-icons/fa";
 import MyBidDetails from "./MyBidDeatils";
 
 const MyBid = ({bid,contractor}) => {

@@ -143,25 +143,26 @@ export const buildPlaceBidFormData = (payload) => {
 
   // proposal_documents — split existing URLs from new File objects
   if (proposal_documents !== undefined) {
-    const items       = Array.isArray(proposal_documents) ? proposal_documents : [];
-    // const existingURLs = items.filter((a) => typeof a?.url === 'string' && !a?.url?.startsWith('blob:'));
+    const items = Array.isArray(proposal_documents) ? proposal_documents : [];
+    // Handles: plain URL strings (from backend), {type:'existing',url} objects (from MultiImageUpload)
     const existingURLs = items
-  .filter(
-    (item) =>
-      item.type === "existing" ||
-      (typeof item?.url === "string" && !item.url.startsWith("blob:"))
-  )
-  .map((item) => item.url);
-    const newFiles     = items
+      .map((item) => {
+        if (typeof item === 'string') return item; // plain URL from backend (myBid)
+        if (item?.type === 'existing') return item.url; // existing doc from form
+        if (typeof item?.url === 'string' && !item.url.startsWith('blob:')) return item.url; // object with url
+        return null;
+      })
+      .filter(Boolean);
+    const newFiles = items
       .map((a) => a instanceof File ? a : a?.file)
       .filter((f) => f instanceof File);
 
     // Send existing as JSON (backend merges them)
     if (existingURLs.length > 0) {
-  formData.append("proposal_documents", JSON.stringify(existingURLs));
-}
+      formData.append("proposal_documents", JSON.stringify(existingURLs));
+    }
 
-    // Send new files as binary under 'attachments' — multer + upload_media handles them
+    // Send new files as binary — multer + upload_media handles them
     newFiles.forEach((file) => formData.append('proposal_documents', file));
   }
 

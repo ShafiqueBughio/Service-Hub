@@ -313,3 +313,11 @@ export const giveReviewSchema = yup.object({
     .max(2000, 'Review too long')
     .optional(),
 });
+
+
+export const cardSchema = yup.object({
+  card_number:  yup.string().required('Card number is required'),
+  card_holder:  yup.string().required('Card holder name is required'),
+  expiry:       yup.string().required('Expiry is required'),
+  cvc:          yup.number().required('CVC is required'),
+});

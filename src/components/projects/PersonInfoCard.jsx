@@ -57,7 +57,7 @@ const PersonInfoCard = ({
           </div>
 
           {/* Chat Button */}
-          {showChat && (
+          {showChat &&  (
             <button
               type="button"
               onClick={onChat}
@@ -71,7 +71,7 @@ const PersonInfoCard = ({
       </div>
 
       {/* Status */}
-      {showStatus && (
+      {showStatus &&  (
         <span className="text-sm font-medium bg-gray-200 px-3 py-1 rounded-md text-gray-700 capitalize">
           {(status || "PENDING").toLowerCase().replaceAll("_", " ")}
         </span>

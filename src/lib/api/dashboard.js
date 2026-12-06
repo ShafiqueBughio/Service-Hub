@@ -88,4 +88,16 @@ export const giveReview = async(payload,jobId)=>{
   return response.data;
 }
 
+// Service Request: contractor accepts an invited job
+export const acceptServiceRequest = async (jobId, payload = {}) => {
+  const response = await api.post(`/job/${jobId}/service-request/accept`, payload);
+  return response.data;
+};
+
+// Service Request: contractor rejects (cancels) an invited job
+export const rejectServiceRequest = async (jobId, payload = {}) => {
+  const response = await api.post(`/job/${jobId}/service-request/reject`, payload);
+  return response.data;
+};
+
 export { default as api } from "@/lib/api/client";

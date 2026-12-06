@@ -19,6 +19,8 @@ import {
   markBidAsCompleted,
   placeBid,
   rejectBid,
+  acceptServiceRequest,
+  rejectServiceRequest,
 } from "@/lib/api/dashboard";
 
 import useAuthStore from "@/lib/store/store";
@@ -39,8 +41,12 @@ import PlaceYourBidModal from "@/components/dashboard/bids/PlaceYourBidModa";
 import BidActionModal from "@/components/dashboard/bids/BidActionModal";
 import RejectReasonModal from "@/components/dashboard/bids/RejectReasonModal";
 import AcceptBidModal from "@/components/dashboard/bids/AcceptBidModal";
+import ServiceRequestModal from "@/components/dashboard/bids/ServiceRequestModal";
+import ServiceRequestRejectModal from "@/components/dashboard/bids/ServiceRequestRejectModal";
 import PersonInfoCard from "@/components/projects/PersonInfoCard";
 import ReviewModal from "@/components/rating/reviewModal";
+import JobStatusPopup from "@/components/Job/JobStatusPopup";
+import ReviewCard from "@/components/rating/ReviewCard";
 
 const ServiceAreasDisplayMap = lazy(() =>
   import("@/components/ui/ServiceAreasDisplayMap")
@@ -56,6 +62,22 @@ const formatDate = (date) =>
       year: "numeric",
     })
     : "—";
+
+const parseArray = (value) => {
+  if (Array.isArray(value)) return value;
+
+  try {
+    const parsed = JSON.parse(value || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const getErrorMessage = (error, fallback) => {
+  const message = error?.response?.data?.message;
+  return Array.isArray(message) ? message.join(", ") : message || fallback;
+};
 
 const expireLabel = (days, createdAt) => {
   if (!days || !createdAt) return "—";
@@ -98,17 +120,18 @@ const StatusBadge = ({ label }) => (
 
 const JobTypeBadge = ({ type }) => {
   const isLive = type === "LIVE";
+  const isRequested = type === 'REQUESTED';
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold
-        ${isLive ? "bg-red-50 text-red-500" : "bg-primary/10 text-primary"}`}
+        ${isLive ? "bg-red-50 text-red-500" : isRequested?"bg-green-100 text-green-700": "bg-primary/10 text-primary"}`}
     >
       <span
         className={`w-2 h-2 rounded-full ${isLive ? "bg-red-500" : "bg-primary"
           }`}
       />
-      {isLive ? "Live Auction" : "Regular Bidding"}
+      {isLive ? "Live Auction" : isRequested?"Requested": "Regular Bidding"}
     </span>
   );
 };
@@ -146,8 +169,16 @@ const Page = () => {
   const [requestServiceModal, setRequestServiceModal] = useState(false);
   const [reviewModal, setReviewModal] = useState(false);
 
+  // Service Request: contractor accepting/rejecting an invited job
+  const [serviceRequestModal, setServiceRequestModal]             = useState(false);
+  const [serviceRequestAcceptModal, setServiceRequestAcceptModal] = useState(false);
+  const [serviceRequestRejectModal, setServiceRequestRejectModal] = useState(false);
+
 
   const isPendingBid = job?.my_bid?.status === "PENDING";
+  const isRejectedBid = job?.my_bid?.status === "REJECTED";
+
+    const isInvitedContractor = job?.invited_contractor_id !== null;
 
   // ─── Fetch Job Details ─────────────────────────────────
 
@@ -156,13 +187,10 @@ const Page = () => {
       const res = await getJobById(id);
 
       if (res?.status?.success) {
-        console.log(job, "JOB");
 
         setJob(res.data);
 
-        const attachments = Array.isArray(res.data.attachments)
-          ? res.data.attachments
-          : JSON.parse(res.data.attachments || "[]");
+        const attachments = parseArray(res.data.attachments);
 
         const photos = attachments.filter(
           (item) => item.type === "image"
@@ -170,18 +198,11 @@ const Page = () => {
 
         setProjectPhotos(photos);
 
-        console.log("Job", res?.data);
       } else {
         toast.error(res?.message || "Failed to load job");
       }
-    } catch (err) {
-      const msg = err?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Failed to load job"
-      );
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to load job"));
     } finally {
       setLoading(false);
     }
@@ -195,18 +216,11 @@ const Page = () => {
 
       if (res?.status?.success) {
         setBids(res?.data?.bids || []);
-        console.log(res?.data?.bids, "Total Bids");
       } else {
         toast.error(res?.message || "Failed to load Bids");
       }
-    } catch (err) {
-      const msg = err?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Failed to load Bids"
-      );
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to load Bids"));
     }
   };
 
@@ -298,25 +312,8 @@ const Page = () => {
 
   // ─── Parse Job Data ───────────────────────────────────
 
-  const attachments = Array.isArray(job.attachments)
-    ? job.attachments
-    : (() => {
-      try {
-        return JSON.parse(job.attachments || "[]");
-      } catch {
-        return [];
-      }
-    })();
-
-  const preferences = Array.isArray(job.provider_preferences)
-    ? job.provider_preferences
-    : (() => {
-      try {
-        return JSON.parse(job.provider_preferences || "[]");
-      } catch {
-        return [];
-      }
-    })();
+  const attachments = parseArray(job.attachments);
+  const preferences = parseArray(job.provider_preferences);
 
   const status = jobStatus(job);
   const bidCount = job._count?.bids ?? 0;
@@ -344,13 +341,7 @@ const Page = () => {
         toast.error(res?.message || "Failed to delete job");
       }
     } catch (error) {
-      const msg = error?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Failed to delete the job"
-      );
+      toast.error(getErrorMessage(error, "Failed to delete the job"));
     }
   };
 
@@ -377,9 +368,7 @@ const Page = () => {
       if (res?.status?.success) {
         setJob(res?.data);
 
-        const updatedAttachments = Array.isArray(res.data.attachments)
-          ? res.data.attachments
-          : JSON.parse(res.data.attachments || "[]");
+        const updatedAttachments = parseArray(res.data.attachments);
 
         setProjectPhotos(
           updatedAttachments.filter((item) => item.type === "image")
@@ -391,13 +380,7 @@ const Page = () => {
         toast.error(res?.message);
       }
     } catch (error) {
-      const msg = error?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Something went wrong"
-      );
+      toast.error(getErrorMessage(error, "Something went wrong"));
     }
   };
 
@@ -427,13 +410,7 @@ const Page = () => {
         toast.error(res?.message || "Failed to Place Bid!");
       }
     } catch (error) {
-      const msg = error?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Something went wrong"
-      );
+      toast.error(getErrorMessage(error, "Something went wrong"));
     }
   };
 
@@ -446,7 +423,6 @@ const Page = () => {
       });
 
       if (res?.status?.success) {
-        console.log(res);
 
         setRejectBidModal(null);
         fetchAllBidsForJob();
@@ -454,13 +430,7 @@ const Page = () => {
         toast.error(res?.message || "Failed to reject bid!");
       }
     } catch (error) {
-      const msg = error?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Something went wrong"
-      );
+      toast.error(getErrorMessage(error, "Something went wrong"));
     }
   };
 
@@ -468,25 +438,17 @@ const Page = () => {
 
   const handleAcceptBid = async (data) => {
     try {
-      console.log(data);
 
       const res = await AcceptBid(data.job_id, data.bid_id, { "final_quote_price": data?.payload?.final_quote_price, "final_timeline_estimate": data?.payload?.final_timeline_estimate });
 
       if (res?.status?.success) {
-        console.log(res);
         setAcceptBidModal(null);
         router.push("/dashboard/projects?tab=active")
       } else {
         toast.error(res?.message || "Failed to Accept bid!");
       }
     } catch (error) {
-      const msg = error?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Something went wrong"
-      );
+      toast.error(getErrorMessage(error, "Something went wrong"));
     }
   };
 
@@ -500,17 +462,11 @@ const Page = () => {
         toast.error(res?.message || "Failed to Mark as completed!");
       }
     } catch (error) {
-      const msg = error?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Something went wrong"
-      );
+      toast.error(getErrorMessage(error, "Something went wrong"));
     }
-  }
+  };
 
-  //Handle request service modal 
+  // Handle request service modal 
   const handleRequestService = async (data) => {
     try {
       const payload = {
@@ -539,22 +495,93 @@ const Page = () => {
       if (res?.status?.success) {
         toast.success(res?.message);
         setRequestServiceModal(false);
-        router.push(`/dashboard/projects?tab=completed`)
+        // Stay on page so the user sees their new service request at bottom
+        fetchJobDetails();
       } else {
-        toast.error(res?.message || "Failed to create requeest service");
+        toast.error(res?.message || "Failed to create request service");
       }
     } catch (error) {
-      const msg = error?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Something went wrong"
-      );
+      toast.error(getErrorMessage(error, "Something went wrong"));
     }
   };
 
-  //Handle give reviews
+  // ── Service Request: Contractor handles an invited job ────────────────────
+
+  // Called when contractor is on the DIRECT service-request job page (job.invited_contractor_id present)
+  const handleServiceRequestRejectDirect = async ({ reason } = {}) => {
+    try {
+      const res = await rejectServiceRequest(id, { reason });
+      if (res?.status?.success) {
+        toast.success("Service request rejected.");
+        setServiceRequestRejectModal(false);
+        router.push("/dashboard/bids");
+      } else {
+        toast.error(res?.message || "Failed to reject service request");
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Something went wrong"));
+    }
+  };
+
+  const handleServiceRequestAcceptDirect = async (data) => {
+    try {
+      const res = await acceptServiceRequest(id, {
+        quote_price: data?.payload?.final_quote_price,
+        timeline_estimate: data?.payload?.final_timeline_estimate,
+      });
+      if (res?.status?.success) {
+        toast.success("Service request accepted! Job is now active.");
+        setServiceRequestAcceptModal(false);
+        fetchJobDetails();
+      } else {
+        toast.error(res?.message || "Failed to accept service request");
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Something went wrong"));
+    }
+  };
+
+  const handleServiceRequestAccept = async (data) => {
+    // data = { payload: { final_quote_price, final_timeline_estimate }, bid_id, job_id }
+    const jobId = job?.pending_service_request?.id;
+    if (!jobId) return;
+    try {
+      const res = await acceptServiceRequest(jobId, {
+        quote_price: data?.payload?.final_quote_price,
+        timeline_estimate: data?.payload?.final_timeline_estimate,
+      });
+      if (res?.status?.success) {
+        toast.success("Service request accepted! Job is now active.");
+        setServiceRequestAcceptModal(false);
+        setServiceRequestModal(false);
+        fetchJobDetails();
+      } else {
+        toast.error(res?.message || "Failed to accept service request");
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Something went wrong"));
+    }
+  };
+
+  const handleServiceRequestReject = async ({ reason } = {}) => {
+    const jobId = job?.pending_service_request?.id;
+    if (!jobId) return;
+    try {
+      const res = await rejectServiceRequest(jobId, { reason });
+      if (res?.status?.success) {
+        toast.success("Service request rejected.");
+        setServiceRequestRejectModal(false);
+        setServiceRequestModal(false);
+        fetchJobDetails();
+      } else {
+        toast.error(res?.message || "Failed to reject service request");
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Something went wrong"));
+    }
+  };
+
+  // Handle give reviews
   const handleGiveReviews = async (data) => {
     try {
       const payload = {
@@ -572,13 +599,7 @@ const Page = () => {
         toast.error(res?.message || "Failed to create requeest service");
       }
     } catch (error) {
-      const msg = error?.response?.data?.message;
-
-      toast.error(
-        Array.isArray(msg)
-          ? msg.join(", ")
-          : msg || "Something went wrong"
-      );
+      toast.error(getErrorMessage(error, "Something went wrong"));
     }
   };
 
@@ -613,18 +634,53 @@ const Page = () => {
           )
         }
 
+        {/* Service-Request Rejected — shown to user when contractor rejected their request */}
+        {!isContractor && job?.is_cancelled && isInvitedContractor && (
+          <>
+            <JobStatusPopup type="SERVICE_REJECTED" />
+          </>
+        )}
+
         {
           isContractor && (
             <div className="w-full flex-col gap-2">
-              <p className="text-base font-semibold">Posted By</p>
-              <div className="w-full bg-white rounded-md p-4">
-                <PersonInfoCard
-                  showStatus={true}
-                  // verification={job?.accepted_bid?.contractor?.identity_verification?.verification_status}
-                  contractor={job?.user?.user_details}
-                // onChat={()=>router.push(`/dashboard/chat`)}
-                />
-              </div>
+              {
+                isRejectedBid && (
+                  <JobStatusPopup type={"REJECTED"} />
+                )
+              }
+              {
+                status === 'Completed' && job?.pending_service_request && (
+                  <JobStatusPopup
+                    type={"COMPLETED"}
+                    data={job}
+                    onPopupClick={() => setServiceRequestModal(true)}
+                  />
+                )
+              }
+              {
+                !isRejectedBid && (
+                  <>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <p className="text-base font-semibold">Client</p>
+                      {/* Badge: shown when this job is a direct service request */}
+                      {isInvitedContractor && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-600 border border-teal-200">
+                          Requested
+                        </span>
+                      )}
+                    </div>
+                    <div className={`w-full rounded-md p-4 ${isInvitedContractor?"bg-gray-100":"bg-white"}`}>
+                      <PersonInfoCard
+                        showStatus={job?.status === 'OPEN' ? true : false}
+                        showChat={job?.status !== 'OPEN' ? true : false}
+                        contractor={job?.user?.user_details}
+                        onChat={() => router.push(`/dashboard/chat`)}
+                      />
+                    </div>
+                  </>
+                )
+              }
             </div>
           )
         }
@@ -633,14 +689,20 @@ const Page = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Status Badges */}
           <div className="flex items-center gap-2 flex-wrap order-2 md:order-1">
-            {!isContractor && (
+            {(!isContractor || job?.status !== 'OPEN') && (
               <>
                 <StatusBadge label={status} />
                 <StatusBadge label={`#ProjectId ${id.slice(0, 8).toUpperCase()}`} />
               </>
             )}
 
-            <JobTypeBadge type={job.job_type} />
+            <JobTypeBadge type={
+              (!isContractor && isInvitedContractor)?
+              'REQUESTED'
+              :job.job_type
+            }
+                        
+            />
           </div>
 
           {/* Action Buttons */}
@@ -693,13 +755,16 @@ const Page = () => {
           </Section>
         )}
         {/* Project decided cost  */}
-        {((tab === 'user-active' || tab === 'user-completed') && job.accepted_bid?.quote_price != null) && (
-          <Section title="Project Decided Cost">
-            <p className="text-sm text-gray-600">
-              {(job.accepted_bid.quote_price ?? 0).toLocaleString()}
-            </p>
-          </Section>
-        )}
+        {(
+          !['user-pending', 'contractor-pending', 'contractor-rejected'].includes(tab) &&
+          job?.accepted_bid?.quote_price != null
+        ) && (
+            <Section title="Project Decided Cost">
+              <p className="text-sm text-gray-600">
+                {job.accepted_bid.quote_price.toLocaleString()}
+              </p>
+            </Section>
+          )}
 
         {/* Timeline */}
         {job.timeline && (
@@ -709,7 +774,7 @@ const Page = () => {
         )}
 
         {/* Decided Timeline  */}
-        {tab === 'user-active' && job.accepted_bid.timeline_estimate && (
+        {!['user-pending', 'contractor-pending', 'contractor-rejected'].includes(tab) && job?.accepted_bid?.timeline_estimate && (
           <Section title="Decided Timeline">
             <p className="text-sm text-gray-600">{job.accepted_bid.timeline_estimate}</p>
           </Section>
@@ -798,7 +863,7 @@ const Page = () => {
         )}
 
         {/* Bidding Requests */}
-        {!isContractor && tab === "user-pending" && (
+        {!isContractor && tab === "user-pending" && !isInvitedContractor && (
           <Section title="Bidding Requests">
             {bids?.filter((bid) => bid.status === "PENDING").length > 0 ? (
               <div className="flex flex-col gap-3">
@@ -824,7 +889,7 @@ const Page = () => {
         )}
 
         {/* Contractor Bid Details */}
-        {isContractor && isPendingBid && (
+        {isContractor && (isPendingBid || isRejectedBid) && (
           <>
             <Section title="My Bid" />
 
@@ -834,10 +899,51 @@ const Page = () => {
             />
           </>
         )}
+
+        {/* Rejection reason  */}
+        {
+          isContractor && isRejectedBid && (
+            <div className="flexl flex-col gap-2">
+              <Section title="Reject Reason" />
+              <p className="text-sm text-gray-500">{job?.my_bid?.reject_reason}</p>
+            </div>
+          )
+        }
+
+           {/* Service-Request Rejected — shown to user when contractor rejected their request */}
+        {!isContractor && job?.is_cancelled && isInvitedContractor && (
+          <>
+            {/* Rejection reason left by the contractor */}
+            {preferences?.[0] && (
+              <div className="flexl flex-col gap-2">
+                <Section title="Reject Reason" />
+                <p className="text-sm text-gray-500">{preferences[0]}</p>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* clinet Review  */}
+        {
+          isContractor && status === 'Completed' && job?.review !== null && (
+            <div className="flex flex-col gap-2">
+            <Section title="Client's Review" />
+            <ReviewCard
+              review={{
+                ...job?.review,
+                reviewer: {
+                  user_details: job?.user?.user_details,
+                },
+              }}
+              status={job?.user?.verification_status}
+            />
+            </div>
+          )
+        }
       </div>
 
-      {/* Place Bid Button */}
-      {isContractor && (job?.job_type === 'LIVE' || !isPendingBid) && (
+      {/* Place Bid Button — hidden for direct service-request jobs (contractor uses Accept/Reject instead) */}
+      {isContractor && !isInvitedContractor && (job?.job_type === 'LIVE' || !isPendingBid) && (job?.status === 'OPEN') && (
         <Button
           text={
             job?.job_type === 'LIVE'
@@ -857,6 +963,26 @@ const Page = () => {
         />
       )}
 
+      {/* Service-Request Accept / Reject — only for contractor on direct-invite jobs */}
+      {isContractor && isInvitedContractor && job?.status === 'OPEN' && (
+        <div className="w-full flex gap-3">
+          <button
+            type="button"
+            onClick={() => setServiceRequestRejectModal(true)}
+            className="flex-1 py-3 rounded-2xl border border-gray-200 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors cursor-pointer"
+          >
+            Reject
+          </button>
+          <button
+            type="button"
+            onClick={() => setServiceRequestAcceptModal(true)}
+            className="flex-1 py-3 rounded-2xl text-white text-sm font-semibold bg-primary-gradient hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            Accept
+          </button>
+        </div>
+      )}
+
       {!isContractor && tab === "user-active" && (
         <Button
           text={"Mark as Completed"}
@@ -866,20 +992,58 @@ const Page = () => {
       )}
 
       {!isContractor && tab === "user-completed" && (
-        <div className="w-full flex gap-2">
-          <Button
-            text={"Request Service"}
-            className={`!bg-none !bg-gray-500`}
-            handleSubmit={() => setRequestServiceModal(true)}
-          />
-          {
-            !job?.review && (
+        <div className="w-full flex flex-col gap-3">
+          {/* Service request summary card — shown after user submits a request */}
+          {job?.user_service_request && (job?.user_service_request.status !== 'CLOSED' && job?.user_service_request.is_cancelled !== true ) &&
+          (
+            <div className={`w-full rounded-2xl border px-4 py-3 flex flex-col gap-1.5
+              ${job.user_service_request.is_cancelled
+                ? 'bg-red-50 border-red-200'
+                : 'bg-primary/5 border-primary/20'}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-gray-800 truncate">
+                  {job.user_service_request.title}
+                </p>
+                <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full
+                  ${job.user_service_request.is_cancelled
+                    ? 'bg-red-100 text-red-600'
+                    : 'bg-primary/10 text-primary'}`}
+                >
+                  {job.user_service_request.is_cancelled ? 'Rejected' : 'Pending'}
+                </span>
+              </div>
+              {job.user_service_request.min_budget != null && (
+                <p className="text-xs text-gray-500">
+                  Budget: ${job.user_service_request.min_budget.toLocaleString()}
+                  {' — '}
+                  ${job.user_service_request.max_budget?.toLocaleString()}
+                </p>
+              )}
+              {job.user_service_request.timeline && (
+                <p className="text-xs text-gray-500">Timeline: {job.user_service_request.timeline}</p>
+              )}
+            </div>
+          )}
+
+          {/* Buttons row */}
+          <div className="w-full flex gap-2">
+            <Button
+              text={"Request Service"}
+              className={`!bg-none !bg-gray-500`}
+              disabled={
+                !!job?.user_service_request &&
+                (job.user_service_request.status !== 'CLOSED' && job?.user_service_request.is_cancelled !== true)
+              }
+              handleSubmit={() => setRequestServiceModal(true)}
+            />
+            {!job?.review && (
               <Button
                 text={"Give Review"}
                 handleSubmit={() => setReviewModal(true)}
               />
-            )
-          }
+            )}
+          </div>
         </div>
       )}
 
@@ -957,6 +1121,54 @@ const Page = () => {
           />
         )
       }
+
+      {/* Service Request Modal (contractor views invited job details from completed-job popup) */}
+      {isContractor && serviceRequestModal && job?.pending_service_request && (
+        <ServiceRequestModal
+          job={job.pending_service_request}
+          onClose={() => setServiceRequestModal(false)}
+          onAccept={() => {
+            setServiceRequestModal(false);
+            setServiceRequestAcceptModal(true);
+          }}
+          onReject={() => {
+            setServiceRequestModal(false);
+            setServiceRequestRejectModal(true);
+          }}
+        />
+      )}
+
+      {/* Accept Service Request — price editable within budget range, timeline fixed */}
+      {isContractor && serviceRequestAcceptModal && (
+        <AcceptBidModal
+          onClose={() => setServiceRequestAcceptModal(false)}
+          minBudget={job?.pending_service_request?.min_budget ?? job?.min_budget}
+          maxBudget={job?.pending_service_request?.max_budget ?? job?.max_budget}
+          bid={{
+            id: job?.pending_service_request?.id ?? job?.id,
+            job_id: job?.pending_service_request?.id ?? job?.id,
+            quote_price: job?.pending_service_request?.min_budget ?? job?.min_budget,
+            timeline_estimate: job?.pending_service_request?.timeline ?? job?.timeline,
+          }}
+          onConfirm={
+            isInvitedContractor
+              ? handleServiceRequestAcceptDirect
+              : handleServiceRequestAccept
+          }
+        />
+      )}
+
+      {/* Service Request Reject Modal — reason picker for service-request rejection */}
+      {isContractor && serviceRequestRejectModal && (
+        <ServiceRequestRejectModal
+          onClose={() => setServiceRequestRejectModal(false)}
+          onSubmit={
+            isInvitedContractor
+              ? handleServiceRequestRejectDirect
+              : handleServiceRequestReject
+          }
+        />
+      )}
 
       {/* Request Service Modal  */}
       {

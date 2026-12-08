@@ -23,12 +23,12 @@ import { relativeTime, isUpdatedBid } from '@/lib/relativeTime';
 
 // ─── Socket event names (mirror backend job.event.js) ────────────────────────
 const EVENTS = {
-  JOIN_JOB_ROOM:    'join_job_room',
-  ROOM_JOINED:      'room_joined',
-  AUCTION_MEMBERS:  'auction_members',
-  BID_RECEIVED:     'bid_received',
-  BID_REJECTED:     'bid_rejected',
-  AUCTION_ENDED:    'auction_ended',
+  JOIN_JOB_ROOM: 'join_job_room',
+  ROOM_JOINED: 'room_joined',
+  AUCTION_MEMBERS: 'auction_members',
+  BID_RECEIVED: 'bid_received',
+  BID_REJECTED: 'bid_rejected',
+  AUCTION_ENDED: 'auction_ended',
 };
 
 // Sort bids: own bid pinned to top (live auction), accepted bid pinned to top (ended),
@@ -50,10 +50,10 @@ const sortBids = (list, ownId, acceptedId) => {
 };
 
 const INITIAL_METHODS = [
-  { id: 'stripe',  label: 'Stripe',             icon: '💳', type: 'gateway' },
-  { id: 'paypal',  label: 'PayPal',              icon: '🅿️', type: 'gateway' },
-  { id: 'card-1',  label: '**** **** **** 4563', icon: '📱', type: 'card' },
-  { id: 'card-2',  label: '**** **** **** 2568', icon: '💳', type: 'card' },
+  { id: 'stripe', label: 'Stripe', icon: '💳', type: 'gateway' },
+  { id: 'paypal', label: 'PayPal', icon: '🅿️', type: 'gateway' },
+  { id: 'card-1', label: '**** **** **** 4563', icon: '📱', type: 'card' },
+  { id: 'card-2', label: '**** **** **** 2568', icon: '💳', type: 'card' },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -69,20 +69,20 @@ const expireLabel = (days, createdAt) => {
 
 // ─── Auction member row ───────────────────────────────────────────────────────
 const AuctionMemberRow = ({ bid, isOwn, isAccepted, isLast }) => {
-  const details  = bid?.contractor?.user_details ?? {};
-  const name     = [details.first_name, details.last_name].filter(Boolean).join(' ') || 'Contractor';
+  const details = bid?.contractor?.user_details ?? {};
+  const name = [details.first_name, details.last_name].filter(Boolean).join(' ') || 'Contractor';
   const location = details.location || details.address || '—';
-  const avatar   = details.profile_picture;
-  const updated  = isUpdatedBid(bid);
+  const avatar = details.profile_picture;
+  const updated = isUpdatedBid(bid);
 
   // Below location: own updated bid → "Your Latest Offer"; others updated → "Updated X ago"; otherwise the bid's age
   const subLabel = isOwn
     ? (updated
-        ? 'Your Latest Offer'
-        : relativeTime(bid.created_at))
+      ? 'Your Latest Offer'
+      : relativeTime(bid.created_at))
     : (updated
-        ? `Updated ${relativeTime(bid.updated_at)}`
-        : relativeTime(bid.created_at));
+      ? `Updated ${relativeTime(bid.updated_at)}`
+      : relativeTime(bid.created_at));
 
   return (
     <div className={`relative flex items-center gap-3 py-3 rounded-xl ${!isLast ? 'border-b border-gray-100' : ''}
@@ -134,23 +134,23 @@ const AuctionMemberRow = ({ bid, isOwn, isAccepted, isLast }) => {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 const Page = () => {
-  const { id }         = useParams();
-  const accessToken    = useTokenStore((state) => state.accessToken);
-  const { role }       = useAuthStore();
-  const isContractor   = role === 'CONTRACTOR';
-  const currentUserId  = useProfileStore((state) => state.profile?.id);
+  const { id } = useParams();
+  const accessToken = useTokenStore((state) => state.accessToken);
+  const { role } = useAuthStore();
+  const isContractor = role === 'CONTRACTOR';
+  const currentUserId = useProfileStore((state) => state.profile?.id);
 
-  const {state,setState} = ModalStateStore();
+  const { state, setState } = ModalStateStore();
 
-  const [job,          setJob]          = useState(null);
-  const [bids,         setBids]         = useState([]);
-  const [loading,      setLoading]      = useState(true);
-  const [myBid,        setMyBid]        = useState(null);
-  const [offerPrice,   setOfferPrice]   = useState(0);
-  const [placing,      setPlacing]      = useState(false);
+  const [job, setJob] = useState(null);
+  const [bids, setBids] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [myBid, setMyBid] = useState(null);
+  const [offerPrice, setOfferPrice] = useState(0);
+  const [placing, setPlacing] = useState(false);
   const [auctionEnded, setAuctionEnded] = useState(false);
   const [acceptedContractorId, setAcceptedContractorId] = useState(null);
-  const socketRef      = useRef(null);
+  const socketRef = useRef(null);
   // Ref so socket callbacks (registered once) always read the latest accepted id
   const acceptedContractorIdRef = useRef(null);
   const setAcceptedContractor = (cid) => {
@@ -160,8 +160,8 @@ const Page = () => {
 
   // ── Modal flow state (first-time bid only) ─────────────────────────────────
   const [selectedPlan, setSelectedPlan] = useState(null);
-    const [methods,   setMethods]   = useState(INITIAL_METHODS);
-    const [selected,  setSelected]  = useState('stripe');
+  const [methods, setMethods] = useState(INITIAL_METHODS);
+  const [selected, setSelected] = useState('stripe');
 
   const STEP = 100; // price increment/decrement step
 
@@ -173,7 +173,13 @@ const Page = () => {
         const res = await getJobById(id);
         if (res?.status?.success) {
           setJob(res.data);
-          setMyBid(res.data?.my_bid ?? null);
+          const existingBid = res.data?.my_bid;
+
+          setMyBid(
+            existingBid?.status === 'PENDING'
+              ? existingBid
+              : null
+          );
           // Job already closed = auction ended (bid accepted)
           if (res.data?.status && res.data.status !== 'OPEN') {
             setAuctionEnded(true);
@@ -287,19 +293,19 @@ const Page = () => {
 
     const bidPayload = isFullPayload
       ? {
-          // First-time bid — sari details modal se
-          quote_price: payload.quote_price,
-          timeline_estimate: payload.timeline_estimate || '',
-          notes: payload.notes || '',
-          proposal_documents: payload.proposal_documents ?? [],
-        }
+        // First-time bid — sari details modal se
+        quote_price: payload.quote_price,
+        timeline_estimate: payload.timeline_estimate || '',
+        notes: payload.notes || '',
+        proposal_documents: payload.proposal_documents ?? [],
+      }
       : {
-          // Make New Offer — sirf price update, baqi details existing bid se
-          quote_price: price,
-          timeline_estimate: myBid?.timeline_estimate || '',
-          notes: myBid?.notes || '',
-          proposal_documents: myBid?.proposal_documents ?? [],
-        };
+        // Make New Offer — sirf price update, baqi details existing bid se
+        quote_price: price,
+        timeline_estimate: myBid?.timeline_estimate || '',
+        notes: myBid?.notes || '',
+        proposal_documents: myBid?.proposal_documents ?? [],
+      };
 
     setPlacing(true);
     try {
@@ -320,12 +326,12 @@ const Page = () => {
   };
 
   //Handle Add new Card
-    const handleAddCard = (cardData) => {
+  const handleAddCard = (cardData) => {
     const newCard = {
-      id:    `card-${Date.now()}`,
+      id: `card-${Date.now()}`,
       label: `**** **** **** ${cardData.card_number.slice(-4)}`,
-      icon:  '💳',
-      type:  'card',
+      icon: '💳',
+      type: 'card',
     };
     setMethods((prev) => [...prev, newCard]);
     setSelected(newCard.id);
@@ -349,9 +355,9 @@ const Page = () => {
     );
   }
 
-  const expire      = expireLabel(job.expire_days, job.created_at);
+  const expire = expireLabel(job.expire_days, job.created_at);
   const createdDate = formatDate(job.created_at);
-  const bidCount    = bids.length;
+  const bidCount = bids.length;
 
   return (
     <div className="h-full flex flex-col">
@@ -476,9 +482,9 @@ const Page = () => {
             // setShowPayment(false);
             setState("PLACE_BID");
           }}
-          methods = {methods}
+          methods={methods}
           setMethods={setMethods}
-          selected = {selected}
+          selected={selected}
           setSelected={setSelected}
         />
       )}
@@ -500,7 +506,7 @@ const Page = () => {
         />
       )}
 
-            {/* Add Card nested modal */}
+      {/* Add Card nested modal */}
       {state === 'NEW_CARD' && (
         <AddNewCardModal
           onClose={() => setState("PAYMENT")}

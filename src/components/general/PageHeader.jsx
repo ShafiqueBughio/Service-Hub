@@ -14,7 +14,7 @@ const PageHeader = ({title}) => {
             <IoArrowBack size={22} />
           </div>
     
-          <h1 className='text-center font-semibold text-2xl text-gray-900'>{title}</h1>
+          <h1 className='text-center font-semibold md:text-2xl text-lg text-gray-900'>{title}</h1>
         </div>
   )
 }

@@ -3,7 +3,7 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ServiceHub_Logo, Service_Hub_sm_Logo } from '@/assets/images';
+import { ServiceLink_Logo,ServiceLink_sm_Logo } from '@/assets/images';
 import { TbGavel } from "react-icons/tb";
 import {
   MdDashboard, MdWork, MdBarChart,
@@ -81,10 +81,11 @@ const Sidebar = ({ isCollapsed, onLogoClick, onNavClick }) => {
           title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             <div className=' p-1.5 shrink-0'>
             <Image
-              src={Service_Hub_sm_Logo}
-              alt='ServiceHub'
-              width={48}
-              height={48}
+              src={ServiceLink_sm_Logo}
+              alt='ServiceLink'
+              unoptimized
+              width={54}
+              height={42}
               className='object-contain rounded-lg '
             />
           </div>
@@ -96,9 +97,10 @@ const Sidebar = ({ isCollapsed, onLogoClick, onNavClick }) => {
           title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           <Image
-            src={ServiceHub_Logo}
-            alt='ServiceHub'
+            src={ServiceLink_Logo}
+            alt='ServiceLink'
             fill
+            unoptimized
             className='object-cover'
           />
         </button>

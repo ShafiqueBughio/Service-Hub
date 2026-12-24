@@ -3,7 +3,7 @@ import { FaUser } from 'react-icons/fa';
 import { StarRating } from './reviewModal';
 import { MdVerifiedUser } from "react-icons/md";
 
-const ReviewCard = ({ review,status }) => {
+const ReviewCard = ({ review,status,onClick }) => {
      const name = [review.reviewer?.user_details?.first_name, review.reviewer?.user_details?.last_name]
     .filter(Boolean).join(' ') || 'User';
 
@@ -14,7 +14,9 @@ const ReviewCard = ({ review,status }) => {
   });
 };
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col gap-3">
+    <div
+    onClick={onClick}
+    className={`bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col gap-3 ${onClick && "cursor-pointer"}`}>
           {/* Reviewer info */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 shrink-0 flex items-center justify-center">
@@ -24,14 +26,14 @@ const ReviewCard = ({ review,status }) => {
                 <FaUser size={16} className="text-gray-400" />
               )}
             </div>
-            <div>
+            <div className='flex flex-col space-y-0'>
               <div className="flex items-center gap-1.5">
                 <p className="text-sm font-semibold text-gray-900">{name}</p>
                   {status !== "VERIFIED" && (
                                 <MdVerifiedUser size={20} className="text-green-500 shrink-0" />
                               )}
               </div>
-              <p className="text-xs text-gray-400">{formatDate(review.created_at)}</p>
+              <span className="text-xs text-gray-400">{formatDate(review.created_at)}</span>
             </div>
           </div>
     
@@ -43,7 +45,7 @@ const ReviewCard = ({ review,status }) => {
     
           {/* Review text */}
           {review.review_text && (
-            <p className="text-sm text-gray-500 leading-relaxed">{review.review_text}</p>
+            <p className="text-sm font-base text-gray-500 leading-relaxed">{review.review_text}</p>
           )}
         </div>
   )

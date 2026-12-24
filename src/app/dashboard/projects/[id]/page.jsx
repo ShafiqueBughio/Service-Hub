@@ -21,6 +21,7 @@ import {
   rejectBid,
   acceptServiceRequest,
   rejectServiceRequest,
+  getChatByJob,
 } from "@/lib/api/dashboard";
 
 import useAuthStore from "@/lib/store/store";
@@ -603,6 +604,26 @@ const Page = () => {
     }
   };
 
+  // ─── Open Chat (fetch chat_id for this job, then navigate) ──────────────────
+  const handleOpenChat = async () => {
+    try {
+      const res = await getChatByJob(id);
+      if (res?.status?.success) {
+        const chatId = res.data?.id;
+        if (chatId) {
+          router.push(`/dashboard/chat/${chatId}`);
+        } else {
+          toast.error("Chat not available");
+        }
+      } else {
+        toast.error(res?.message || "Failed to open chat");
+      }
+    } catch (error) {
+      const msg = error?.response?.data?.message;
+      toast.error(Array.isArray(msg) ? msg.join(", ") : msg || "Failed to open chat");
+    }
+  };
+
   // ─── Main UI ──────────────────────────────────────────
 
   return (
@@ -626,7 +647,7 @@ const Page = () => {
                   verification={job?.accepted_bid?.contractor?.identity_verification?.verification_status}
                   contractor={job?.accepted_bid?.contractor?.user_details}
                   showChat={true}
-                  onChat={() => router.push(`/dashboard/chat`)}
+                  onChat={() => handleOpenChat()}
                   handleProfileClick={() => router.push(`/dashboard/profile/${job?.accepted_bid?.contractor?.id}`)}
                 />
               </div>
@@ -675,7 +696,7 @@ const Page = () => {
                         showStatus={job?.status === 'OPEN' ? true : false}
                         showChat={job?.status !== 'OPEN' ? true : false}
                         contractor={job?.user?.user_details}
-                        onChat={() => router.push(`/dashboard/chat`)}
+                        onChat={() => handleOpenChat()}
                       />
                     </div>
                   </>
@@ -876,7 +897,7 @@ const Page = () => {
                       onBidClick={() => setBidActionModal(bid)}
                       onAccept={() => setAcceptBidModal(bid)}
                       onReject={() => setRejectBidModal(bid)}
-                      onChat={() => router.push("/dashboard/chat")}
+                      onChat={() => handleOpenChat()}
                     />
                   ))}
               </div>
@@ -928,6 +949,24 @@ const Page = () => {
           isContractor && status === 'Completed' && job?.review !== null && (
             <div className="flex flex-col gap-2">
             <Section title="Client's Review" />
+            <ReviewCard
+              review={{
+                ...job?.review,
+                reviewer: {
+                  user_details: job?.user?.user_details,
+                },
+              }}
+              status={job?.user?.verification_status}
+            />
+            </div>
+          )
+        }
+
+        {/* user Review  */}
+        {
+          !isContractor && status === 'Completed' && job?.review !== null && (
+            <div className="flex flex-col gap-2">
+            <Section title="My Review" />
             <ReviewCard
               review={{
                 ...job?.review,

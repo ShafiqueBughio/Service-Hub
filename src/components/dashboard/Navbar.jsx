@@ -4,11 +4,13 @@ import { MdNotifications, MdChat, MdLocationOn, MdKeyboardArrowDown } from 'reac
 import { useRouter } from 'next/navigation';
 import useProfileStore from '@/lib/store/profileStore';
 import useNotificationStore from '@/lib/store/notificationStore';
+import useChatStore from '@/lib/store/chatStore';
 
 const Navbar = ({ toggle, setToggle }) => {
   const router = useRouter();
   const profile = useProfileStore((state) => state.profile);
   const { unreadCount } = useNotificationStore();
+  const {unreadChatCount} = useChatStore();
   const [location, setLocation] = useState('Fetching location...');
 
   // Derive display name and email from profile
@@ -71,8 +73,14 @@ const Navbar = ({ toggle, setToggle }) => {
         <div className='flex items-center gap-3'>
 
           {/* chat */}
-          <button className='relative w-9 h-9 flex items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors'>
+          <button onClick={()=>router.push("/dashboard/chats")} className='relative w-9 h-9 flex items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors cursor-pointer'>
             <MdChat size={18} />
+
+            {unreadChatCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold">
+                {unreadChatCount > 9 ? "9+" : unreadChatCount}
+              </span>
+            )}
           </button>
 
           {/* notifications */}

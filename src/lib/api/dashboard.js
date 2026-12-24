@@ -100,4 +100,25 @@ export const rejectServiceRequest = async (jobId, payload = {}) => {
   return response.data;
 };
 
+// Chat
+export const getChatByJob = async (jobId) => {
+  const response = await api.get(`/chat/by-job/${jobId}`);
+  return response.data;
+};
+
+export const deleteChatById = async (chatId) => {
+  const response = await api.delete(`/chat/${chatId}`);
+  return response.data;
+};
+
+// Get My Reviews
+export const getMyReviews = async (limit = 10, offset = 0) => {
+  const response = await api.get(
+    `/job/reviews?limit=${limit}&offset=${offset}`
+  );
+  return response.data;
+};
+
 export { default as api } from "@/lib/api/client";
+
+

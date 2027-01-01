@@ -30,7 +30,7 @@ const ChevronRight = () => (
 
 // ─── Feature Card ─────────────────────────────────────────────────────────────
 const FeatureCard = ({ icon: Icon, label, iconBg, iconColor, onClick, right }) => (
-  <button
+  <div
     onClick={onClick}
     className="flex items-center gap-4 bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-4 hover:shadow-md hover:border-primary/20 transition-all text-left w-full group cursor-pointer"
   >
@@ -41,21 +41,25 @@ const FeatureCard = ({ icon: Icon, label, iconBg, iconColor, onClick, right }) =
       {label}
     </span>
     {right}
-  </button>
+  </div>
 );
 
 // ─── Toggle switch ────────────────────────────────────────────────────────────
 const Toggle = ({ checked, onChange }) => (
   <button
+    type="button"
     role="switch"
     aria-checked={checked}
-    onClick={(e) => { e.stopPropagation(); onChange(!checked); }}
+    onClick={(e) => {
+      e.stopPropagation();
+      onChange(!checked);
+    }}
     className={`relative inline-flex w-11 h-6 rounded-full shrink-0 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
-      ${checked ? 'bg-primary' : 'bg-gray-200'}`}
+      ${checked ? "bg-primary" : "bg-gray-200"}`}
   >
     <span
       className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200
-        ${checked ? 'translate-x-5' : 'translate-x-0'}`}
+        ${checked ? "translate-x-5" : "translate-x-0"}`}
     />
   </button>
 );

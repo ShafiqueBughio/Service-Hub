@@ -52,12 +52,20 @@ const ChatItem = ({ chat, onClick }) => {
       </div>
 
       {/* Info */}
-      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+      <div className="flex-1 min-w-0 flex flex-col gap-1">
+        <div className="w-full flex flex-col">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-bold text-gray-900 truncate">{name}</p>
           {timeLabel && (
             <span className="text-xs text-gray-400 shrink-0">{timeLabel}</span>
           )}
+        </div>
+        {/* Job title — distinguishes chats when one person has multiple jobs */}
+        {chat?.job_title && (
+          <p className="text-[12px] font-medium text-primary truncate leading-none">
+            ({chat.job_title})
+          </p>
+        )}
         </div>
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-gray-500 truncate leading-snug">

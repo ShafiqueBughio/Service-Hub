@@ -321,6 +321,12 @@ const Page = () => {
   const expire = expireLabel(job.expire_days, job.created_at);
   const createdDate = formatDate(job.created_at);
 
+  // True when the job's expiry timestamp has passed (only relevant on user-pending tab)
+  const isJobExpired =
+    job.expire_days &&
+    job.created_at &&
+    Date.now() >= new Date(job.created_at).getTime() + job.expire_days * 86400000;
+
   // ─── Attachments ───────────────────────────────────────
 
   const photoAttachments = projectPhotos;
@@ -630,8 +636,15 @@ const Page = () => {
     <div className="h-full flex flex-col">
 
       {/* Header */}
-      <div className="mb-4">
+      <div className="mb-4 flex flex-col gap-2">
         <PageHeader title={"Project Detail"} />
+        {/* Expired banner — only on user-pending tab when job has passed its expiry */}
+        {tab === "user-pending" && isJobExpired && (
+          <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5">
+            <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+            <p className="text-sm font-semibold text-red-600">This job has expired. No more bids can be placed.</p>
+          </div>
+        )}
       </div>
 
       {/* Scrollable Content */}
@@ -883,8 +896,8 @@ const Page = () => {
           </Section>
         )}
 
-        {/* Bidding Requests */}
-        {!isContractor && tab === "user-pending" && !isInvitedContractor && (
+        {/* Bidding Requests — hidden when job has expired */}
+        {!isContractor && tab === "user-pending" && !isInvitedContractor && !isJobExpired && (
           <Section title="Bidding Requests">
             {bids?.filter((bid) => bid.status === "PENDING").length > 0 ? (
               <div className="flex flex-col gap-3">

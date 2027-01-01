@@ -22,6 +22,14 @@ const isPublicRoute = (url = "") =>
 
 const requiresAccessToken = (url = "") => !isPublicRoute(url);
 
+/** Redirect to login and clear all session state */
+const forceLogout = () => {
+  useTokenStore.getState().clearAccessToken();
+  if (typeof window !== "undefined") {
+    window.location.replace("/login");
+  }
+};
+
 /**
  * Refresh access token using httpOnly refresh_token cookie.
  * Returns new token or null if unauthorized.
@@ -44,10 +52,12 @@ export const refreshAccessToken = async () => {
         return accessToken;
       }
 
-      useTokenStore.getState().clearAccessToken();
+      // Refresh endpoint returned success=false — session fully expired
+      forceLogout();
       return null;
     } catch {
-      useTokenStore.getState().clearAccessToken();
+      // Network error or 401/403 from refresh endpoint — session fully expired
+      forceLogout();
       return null;
     } finally {
       refreshPromise = null;
@@ -65,6 +75,7 @@ const api = axios.create({
   withCredentials: true,
 });
 
+// ── Request interceptor: attach token ────────────────────────────────────────
 api.interceptors.request.use(
   async (config) => {
     const url = config.url ?? "";
@@ -88,6 +99,37 @@ api.interceptors.request.use(
     return config;
   },
   (error) => Promise.reject(error)
+);
+
+// ── Response interceptor: handle 401 (expired / invalid token) ───────────────
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+    const status = error.response?.status;
+
+    // Only attempt refresh on 401, skip public routes, and avoid infinite loops
+    if (
+      status === 401 &&
+      !originalRequest._retried &&
+      requiresAccessToken(originalRequest.url ?? "")
+    ) {
+      originalRequest._retried = true;
+
+      const newToken = await refreshAccessToken();
+
+      if (newToken) {
+        // Retry the original request with the fresh token
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        return api(originalRequest);
+      }
+
+      // refreshAccessToken already called forceLogout — just reject
+      return Promise.reject(error);
+    }
+
+    return Promise.reject(error);
+  }
 );
 
 export default api;

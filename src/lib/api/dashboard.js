@@ -119,6 +119,12 @@ export const getMyReviews = async (limit = 10, offset = 0) => {
   return response.data;
 };
 
+// Analytics
+export const getContractorAnalytics = async (params = {}) => {
+  const response = await api.get("/analytics/contractor", { params });
+  return response.data;
+};
+
 export { default as api } from "@/lib/api/client";
 
 
